@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#0f766e">
+  <style>
+    :root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#14221f;background:#f2f7f6;font-synthesis:none}
+    *{box-sizing:border-box}body{margin:0}button,input,textarea{font:inherit}button{cursor:pointer}
+    .top{background:#0f766e;color:white;padding:18px max(16px,calc((100vw - 960px)/2));padding-bottom:20px}
+    .top h1{font-size:1.28rem;margin:0 0 4px}.top p{margin:0;font-size:.88rem;opacity:.88}.wrap{max-width:960px;margin:auto;padding:16px}
+    .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}.tabs{display:flex;gap:8px;overflow:auto;padding:0 0 12px}
+    .tab,.btn{border:1px solid #c9d8d5;background:#fff;border-radius:12px;padding:10px 14px;color:#173b36;font-weight:650;white-space:nowrap}
+    .tab.active,.btn.primary{background:#0f766e;color:#fff;border-color:#0f766e}.btn:disabled{opacity:.55;cursor:wait}
+    .search{flex:1;min-width:170px;border:1px solid #bdceca;border-radius:12px;padding:11px 13px;background:#fff}
+    .meta{font-size:.84rem;color:#54716b;margin:0 0 12px}.cards{display:grid;gap:12px}.card{background:white;border:1px solid #dce8e5;border-radius:16px;padding:15px;box-shadow:0 2px 8px #183b3510}
+    .cardhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.card h2{font-size:1rem;margin:0 0 10px;overflow-wrap:anywhere}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px 14px}
+    .field{font-size:.87rem;overflow-wrap:anywhere}.field b{display:block;color:#56716b;font-size:.74rem;font-weight:650;margin-bottom:2px}.edit{border:0;background:#e6f4f1;color:#075e56;border-radius:10px;padding:8px 11px;font-weight:700}
+    .empty,.error{background:#fff;border-radius:14px;padding:18px;color:#5a716c}.error{color:#8f2d20;background:#fff1ef}.hidden{display:none!important}
+    .overlay{position:fixed;inset:0;background:#10272399;display:flex;align-items:flex-end;justify-content:center;z-index:5}.dialog{width:min(100%,620px);max-height:92dvh;overflow:auto;background:white;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+    .dialog h2{margin:0 0 14px;font-size:1.15rem}.formgrid{display:grid;gap:12px}.formgrid label{font-size:.83rem;font-weight:650;color:#38534e}.formgrid input,.formgrid textarea{display:block;width:100%;margin-top:5px;border:1px solid #bdceca;border-radius:10px;padding:10px;background:white;color:#14221f}.formgrid textarea{min-height:75px;resize:vertical}
+    .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}.status{margin-top:12px;font-size:.85rem;color:#8f2d20}.notice{font-size:.8rem;color:#57716c;margin:12px 0 0}
+    @media(min-width:650px){.overlay{align-items:center;padding:20px}.dialog{border-radius:20px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  </style>
+</head>
+<body>
+  <header class="top"><h1>Pusat Data PPKI</h1><p>Akses untuk guru yang dibenarkan sahaja</p></header>
+  <main class="wrap">
+    <div id="loading" class="empty">Mengesahkan akaun dan memuatkan data…</div>
+    <div id="denied" class="error hidden"></div>
+    <section id="app" class="hidden">
+      <div class="toolbar"><input id="search" class="search" type="search" placeholder="Cari dalam data…" aria-label="Cari dalam data"><button id="add" class="btn primary">＋ Tambah rekod</button></div>
+      <div class="tabs" id="tabs" role="tablist"></div>
+      <p class="meta" id="meta"></p><div id="cards" class="cards"></div>
+    </section>
+  </main>
+  <div id="modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="form-title">
+    <div class="dialog"><h2 id="form-title">Rekod</h2><form id="record-form"><div id="form-fields" class="formgrid"></div><p class="notice">Maklumat yang disimpan akan dikemas kini dalam Google Sheets.</p><p id="form-status" class="status"></p><div class="actions"><button type="button" class="btn" id="cancel">Batal</button><button type="submit" class="btn primary" id="save">Simpan</button></div></form></div>
+  </div>
+  <script>
+    const TABLE_NAMES=['Murid','Kelas','Guru','Dokumen'];
+    const TITLES={Murid:'Murid',Kelas:'Kelas',Guru:'Guru',Dokumen:'Dokumen'};
+    const ID_FIELDS={Murid:'MuridID',Kelas:'KelasID',Guru:'GuruID',Dokumen:'DokumenID'};
+    let state={tables:{},current:'Murid',email:'',editing:null};
+    const $=id=>document.getElementById(id);
+    function start(){google.script.run.withSuccessHandler(data=>{state=data;TABLE_NAMES.forEach(name=>state.tables[name]=state.tables[name]||[]);$('loading').classList.add('hidden');$('app').classList.remove('hidden');renderTabs();render();}).withFailureHandler(showError).getAppData();}
+    function showError(err){$('loading').classList.add('hidden');$('app').classList.add('hidden');$('denied').textContent=(err&&err.message)||'Tidak dapat mengakses data.';$('denied').classList.remove('hidden');}
+    function renderTabs(){const tabs=$('tabs');tabs.replaceChildren();TABLE_NAMES.forEach(name=>{const b=document.createElement('button');b.className='tab'+(name===state.current?' active':'');b.textContent=TITLES[name];b.setAttribute('role','tab');b.setAttribute('aria-selected',name===state.current?'true':'false');b.onclick=()=>{state.current=name;renderTabs();render();};tabs.appendChild(b);});}
+    function render(){const rows=state.tables[state.current]||[];const q=$('search').value.trim().toLocaleLowerCase();const filtered=rows.filter(row=>Object.values(row).some(v=>String(v||'').toLocaleLowerCase().includes(q)));$('meta').textContent=filtered.length+' rekod · log masuk sebagai '+state.email;
+      const cards=$('cards');cards.replaceChildren();if(!filtered.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=rows.length?'Tiada rekod sepadan dengan carian.':'Belum ada rekod.';cards.appendChild(empty);return;}
+      filtered.forEach(row=>{const card=document.createElement('article');card.className='card';const head=document.createElement('div');head.className='cardhead';const title=document.createElement('h2');title.textContent=row[ID_FIELDS[state.current]]||'Rekod';const edit=document.createElement('button');edit.className='edit';edit.textContent='Edit';edit.setAttribute('aria-label','Edit '+title.textContent);edit.onclick=()=>openForm(row);head.append(title,edit);card.appendChild(head);const fields=document.createElement('div');fields.className='fields';Object.entries(row).forEach(([key,value])=>{const item=document.createElement('div');item.className='field';const label=document.createElement('b');label.textContent=key;const text=document.createElement('span');text.textContent=value||'—';item.append(label,text);fields.appendChild(item);});card.appendChild(fields);cards.appendChild(card);});}
+    function openForm(row){state.editing=row||null;$('form-title').textContent=row?'Kemaskini '+TITLES[state.current]:'Tambah '+TITLES[state.current];$('form-status').textContent='';const fields=$('form-fields');fields.replaceChildren();const sample=(state.tables[state.current]||[])[0]||{};let headers=Object.keys(sample);if(!headers.length){headers=Object.values(state.headerMap||{});}if(!headers.length){headers=Object.keys({Murid:['MuridID','NoIC','Jantina','TarikhLahir','KelasID','NamaBapa','NamaIbu','NoTelefon','Alamat'],Kelas:['KelasID','GuruKelas'],Guru:['GuruID','Jawatan','EmailGuru'],Dokumen:['DokumenID','MuridID','JenisDokumen','NamaFail','TarikhUpload','UploadOleh']}[state.current].reduce((o,k)=>(o[k]='',o),{}));}
+      headers.forEach(key=>{const label=document.createElement('label');label.textContent=key;let input;if(key==='Alamat'||key==='NamaFail'){input=document.createElement('textarea');}else{input=document.createElement('input');input.type=key.toLowerCase().includes('email')?'email':'text';}input.name=key;input.value=row?row[key]||'':'';input.required=key===ID_FIELDS[state.current];if(row&&key===ID_FIELDS[state.current])input.readOnly=true;label.appendChild(input);fields.appendChild(label);});$('modal').classList.remove('hidden');}
+    function closeForm(){$('modal').classList.add('hidden');}
+    $('add').onclick=()=>openForm(null);$('cancel').onclick=closeForm;$('search').addEventListener('input',render);$('modal').addEventListener('click',e=>{if(e.target===$('modal'))closeForm();});
+    $('record-form').addEventListener('submit',e=>{e.preventDefault();const button=$('save');button.disabled=true;$('form-status').textContent='Menyimpan…';const record={};new FormData(e.currentTarget).forEach((value,key)=>record[key]=String(value));google.script.run.withSuccessHandler(()=>{button.disabled=false;closeForm();start();}).withFailureHandler(err=>{button.disabled=false;$('form-status').textContent=(err&&err.message)||'Gagal menyimpan.';}).saveRecord(state.current,record,state.editing?state.editing[ID_FIELDS[state.current]]:null);});
+    start();
+  </script>
+</body>
+</html>

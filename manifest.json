@@ -1,1 +1,9 @@
-placeholder
+{
+  "name": "Pusat Data PPKI",
+  "short_name": "PPKI Data",
+  "description": "Akses data untuk guru yang dibenarkan melalui Google Apps Script.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f2f7f6",
+  "theme_color": "#0f766e"
+}
